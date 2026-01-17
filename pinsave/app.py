@@ -1,69 +1,66 @@
-from flask import Flask, render_template, request, Response, send_file, after_this_request
-import requests
 import os
-import uuid
-try:
-    from moviepy import VideoFileClip
-except ImportError:
-    from moviepy.editor import VideoFileClip
-
+import requests
+from flask import Flask, render_template, request, send_file
+# Importamos o motor de vídeo que contém a lógica do timer e anúncios
 from video_engine import video_bp
-from foto_engine import foto_bp
 
-app = Flask(__name__)
+app = Flask(__name__, template_folder='templates')
+
+# 1. Registro do Blueprint (conecta o motor de vídeo ao app principal)
 app.register_blueprint(video_bp)
-app.register_blueprint(foto_bp)
 
+# 2. Rota da Página Inicial (Index)
 @app.route('/')
-def index():
+def home():
+    """Renderiza a página inicial do PinSave"""
     return render_template('index.html')
 
-@app.route('/download_file')
-def download_file():
-    url = request.args.get('url')
-    nome = request.args.get('n', 'PinSave_File')
-    res = requests.get(url, stream=True)
-    return Response(res.iter_content(chunk_size=8192), 
-                    headers={"Content-Disposition": f"attachment; filename={nome}"})
-
+# 3. Rota de Processamento (Chamada após o Timer de 10s do anúncio)
 @app.route('/processar_video')
 def processar_video():
-    tipo = request.args.get('tipo') 
-    url = request.args.get('url')
-    qualidade = request.args.get('qualidade', 'HD')
+    """
+    Aqui é onde o download real acontece após o usuário clicar em OK no anúncio.
+    Ele redireciona para o arquivo final.
+    """
+    url_video = request.args.get('url')
+    tipo = request.args.get('tipo', 'mp4')
+    qualidade = request.args.get('qualidade', 'Padrao')
     
-    id_sessao = str(uuid.uuid4())[:6]
-    temp_in = f"in_{id_sessao}.mp4"
-    ext = 'gif' if tipo == 'gif' else (tipo if tipo != 'mute' else 'mp4')
-    saida = f"PinSave_{qualidade}_{id_sessao}.{ext}"
+    # Nome do arquivo que o usuário verá ao baixar
+    nome_arquivo = f"PinSave_{qualidade}_{tipo}.{tipo if tipo != 'mute' else 'mp4'}"
+    
+    # Redireciona para o download via proxy para evitar erros de bloqueio
+    return proxy_download(url_video, nome_arquivo)
 
-    @after_this_request
-    def cleanup(response):
-        try:
-            if os.path.exists(temp_in): os.remove(temp_in)
-        except: pass
-        return response
-
+# 4. Rota de Proxy para Download Seguro
+@app.route('/download_file')
+def proxy_download(url=None, name=None):
+    """
+    Serve como ponte para baixar o vídeo do Pinterest sem dar erro de segurança no navegador.
+    """
+    if not url:
+        url = request.args.get('url')
+    if not name:
+        name = request.args.get('n', 'video_pinsave.mp4')
+        
     try:
-        res = requests.get(url, timeout=30)
-        with open(temp_in, "wb") as f: f.write(res.content)
-        clip = VideoFileClip(temp_in)
+        # Faz a requisição do vídeo original
+        headers = {"User-Agent": "Mozilla/5.0"}
+        r = requests.get(url, stream=True, headers=headers, timeout=20)
         
-        if tipo == 'mp3': clip.audio.write_audiofile(saida, bitrate="192k", logger=None)
-        elif tipo == 'wav': clip.audio.write_audiofile(saida, codec='pcm_s16le', logger=None)
-        elif tipo == 'opus': clip.audio.write_audiofile(saida, bitrate="128k", logger=None)
-        elif tipo == 'gif':
-            duracao = min(clip.duration, 5)
-            try: gif_clip = clip.subclipped(0, duracao).resized(width=320)
-            except AttributeError: gif_clip = clip.subclip(0, duracao).resize(width=320)
-            gif_clip.write_gif(saida, fps=12, logger=None)
-        elif tipo == 'mute': clip.write_videofile(saida, audio=False, codec="libx264", logger=None)
-        
-        clip.close()
-        if clip.audio: clip.audio.close()
-        return send_file(saida, as_attachment=True)
+        # Envia o arquivo diretamente para o navegador da Barbie
+        return send_file(
+            r.raw, 
+            as_attachment=True, 
+            download_name=name,
+            mimetype='video/mp4'
+        )
     except Exception as e:
-        return f"Erro: {str(e)}"
+        return f"Erro ao baixar arquivo: {str(e)}", 500
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+# 5. Configuração de Inicialização para o Render
+if __name__ == "__main__":
+    # O Render fornece a porta automaticamente pela variável de ambiente PORT
+    porta = int(os.environ.get("PORT", 5000))
+    # Rodando em 0.0.0.0 para ser acessível externamente
+    app.run(host='0.0.0.0', port=porta)
