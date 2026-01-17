@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>PinSave - O melhor Downloader do Pinterest</title>
+    <style>
+        body { background: #f8fafc; color: #1e293b; font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+        .container { background: white; padding: 40px; border-radius: 40px; width: 90%; max-width: 480px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; }
+        h1 { color: #E60023; font-size: 2.8rem; font-weight: 900; margin-bottom: 30px; letter-spacing: -1px; }
+        .tabs { display: flex; gap: 8px; background: #f1f5f9; padding: 6px; border-radius: 20px; margin-bottom: 25px; }
+        .tab { flex: 1; padding: 12px; border-radius: 15px; border: none; cursor: pointer; font-weight: bold; color: #64748b; transition: 0.3s; }
+        .tab.active.v { background: #E60023; color: white; }
+        .tab.active.f { background: #00c3ff; color: white; }
+        input { width: 90%; padding: 18px; border-radius: 18px; border: 2px solid #f1f5f9; margin-bottom: 20px; outline: none; font-size: 16px; transition: 0.3s; }
+        input:focus { border-color: #E60023; box-shadow: 0 0 0 4px rgba(230, 0, 35, 0.1); }
+        .btn { width: 100%; padding: 18px; border-radius: 18px; border: none; color: white; font-weight: bold; cursor: pointer; font-size: 16px; transition: 0.3s; }
+        .btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>PinSave</h1>
+        <div class="tabs">
+            <button class="tab active v" onclick="toggle('video', this)">VÍDEOS</button>
+            <button class="tab f" onclick="toggle('foto', this)">FOTOS</button>
+        </div>
+        <div id="v_box">
+            <form action="/baixar_video" method="post">
+                <input type="text" name="url" placeholder="Cole o link do vídeo aqui..." required>
+                <button type="submit" class="btn" style="background:#E60023">ANALISAR VÍDEO</button>
+            </form>
+        </div>
+        <div id="f_box" style="display:none">
+            <form action="/baixar_foto" method="post">
+                <input type="text" name="url" placeholder="Cole o link da foto aqui..." required>
+                <button type="submit" class="btn" style="background:#00c3ff">ANALISAR FOTO</button>
+            </form>
+        </div>
+    </div>
+    <script>
+        function toggle(type, btn) {
+            document.getElementById('v_box').style.display = type === 'video' ? 'block' : 'none';
+            document.getElementById('f_box').style.display = type === 'foto' ? 'block' : 'none';
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+        }
+    </script>
+</body>
+</html>
